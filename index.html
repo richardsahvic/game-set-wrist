@@ -50,35 +50,37 @@ function drawReport(cv, rep) {
   const cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22, bottom = 1720;
   const rh = Math.min(cols > 1 ? 130 : 215, (1020 - gap * (rows - 1)) / rows), rw = cols > 1 ? 449 : 920;
   const k = cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, 1.25);
-  const top = bottom - rows * (rh + gap) + gap, free = top - 700, roomy = free > 450, dy = roomy ? 0 : Math.min(free * .35, 47); // judul tidak boleh turun sampai menyentuh net
+  const top = bottom - rows * (rh + gap) + gap, free = top - 700, roomy = free > 450, dy = roomy ? 0 : Math.min(free * .35, 47);
 
   cv.width = W; cv.height = H;
-  // lapangan dilihat dari atas dengan proporsi asli: lebar ganda 10,97 m, net ke baseline 11,885 m,
-  // net ke garis servis 6,4 m, lorong ganda 1,37 m. Net jatuh di antara judul dan daftar match.
-  const L = 38, R = W - 38, M = (R - L) / 10.97, base = 1812, net = base - 11.885 * M, sv = 6.4 * M, al = 1.37 * M;
+  // Lapangan dari atas, dimiringkan dan sengaja keluar dari tepi gambar.
+  // Ukuran asli dalam meter dari tengah net: ganda 10,97 x 23,77, tunggal 8,23, garis servis 6,4 dari net.
+  const M = 118, NX = 6.4, sx = -1.02, sy = .81; // sx, sy = arah bayangan net, searah bayangan bola
   const line = (x1, y1, x2, y2) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
-  c.fillStyle = '#17467f'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#1f5aa8'; c.fillRect(L, 0, R - L, base);
-  c.strokeStyle = '#6f97c9'; c.lineWidth = 7;
-  line(L, 0, L, base); line(R, 0, R, base); line(L + al, 0, L + al, base); line(R - al, 0, R - al, base);
-  line(L + al, net - sv, R - al, net - sv); line(L + al, net + sv, R - al, net + sv); line(W / 2, net - sv, W / 2, net + sv);
-  line(L - 3.5, base, R + 3.5, base); line(W / 2, base, W / 2, base - 26);
-  c.strokeStyle = '#a9c3e4'; c.lineWidth = 10; line(0, net, W, net);
+  const pen = (col, px) => { c.strokeStyle = col; c.lineWidth = px / M; };
+  c.save(); c.translate(600, 772); c.rotate(-.32); c.scale(M, M);
+  c.fillStyle = '#17467f'; c.fillRect(-30, -30, 60, 60);
+  c.fillStyle = '#1f5aa8'; c.fillRect(-5.485, -11.885, 10.97, 23.77);
+  pen('#7fa3d0', 7); c.strokeRect(-5.485, -11.885, 10.97, 23.77);
+  for (const x of [-4.115, 4.115]) line(x, -11.885, x, 11.885);
+  for (const y of [-6.4, 6.4]) line(-4.115, y, 4.115, y);
+  line(0, -6.4, 0, 6.4); line(0, -11.885, 0, -11.6); line(0, 11.6, 0, 11.885);
+  c.beginPath(); c.moveTo(-NX, .05); c.lineTo(NX, .05); c.lineTo(NX + sx, sy); c.lineTo(-NX + sx, sy); c.closePath();
+  c.fillStyle = '#0c25494d'; c.fill();
+  pen('#0c25494d', 2.5);
+  for (let x = -NX; x <= NX; x += .2) line(x, .05, x + sx, sy);
+  for (let i = 1; i < 5; i++) line(-NX + sx * i / 5, sy * i / 5, NX + sx * i / 5, sy * i / 5);
+  pen('#0c254980', 9); line(-NX + sx, sy, NX + sx, sy);
+  pen('#b7cde9', 10); line(-NX, 0, NX, 0);
+  c.restore();
 
-  // judul. halo = hapus garis lapangan di sekitar huruf, digambar sebelum bola
+  // judul di atas panel gelap agak transparan, garis lapangan terlihat samar di belakangnya
   const d = new Date(+rep.day.slice(0, 4), +rep.day.slice(4, 6) - 1, +rep.day.slice(6)), total = won + '\u2013' + lost;
   const date = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const sum = `You won ${won} of ${n} ${n > 1 ? 'matches' : 'match'}` + (tied ? `, ${tied} tied` : '');
   let big = 320; font(big); // skor dua digit dikecilkan supaya tidak menimpa bola
-  while (c.measureText(total).width > (roomy ? 900 : 500)) font(big -= 10);
-  const title = halo => {
-    c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = '#1f5aa8'; c.lineWidth = 44;
-    for (const [s, x, y, px, w] of [[date, 80, 240 + dy, 48, 600], [total, 68, 285 + big * .76 + dy, big, 700], [sum, 80, 625 + dy, 48, 600]]) {
-      font(px, w);
-      if (halo) c.strokeText(s, x, y); else text(s, x, y, '#fff');
-    }
-  };
-  title(true);
+  while (c.measureText(total).width > (roomy ? 840 : 465)) font(big -= 10);
+  c.fillStyle = '#143b6fa6'; c.beginPath(); c.roundRect(80, 158 + dy, 920, 512, 18); c.fill();
 
   // bola tennis: di pojok kanan atas, atau di ruang kosong tengah kalau match-nya sedikit
   const r = roomy ? Math.min(400, free * .46) : 320, bx = roomy ? 800 : 900, by = roomy ? 680 + free / 2 : 240 + dy * .5, q = r / 250;
@@ -90,7 +92,9 @@ function drawReport(cv, rep) {
   for (const s of [-1, 1]) { c.beginPath(); c.arc(bx + s * 265 * q, by + s * 165 * q, 225 * q, 0, 7); c.stroke(); }
   c.restore();
 
-  title(false);
+  c.textBaseline = 'alphabetic';
+  font(48, 600); text(date, 116, 240 + dy, '#fff'); text(sum, 116, 625 + dy, '#fff');
+  font(big); text(total, 104, 285 + big * .76 + dy, '#fff');
 
   c.textBaseline = 'middle';
   ms.forEach((m, i) => {
