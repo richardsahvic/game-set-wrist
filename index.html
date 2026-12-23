@@ -46,11 +46,12 @@ function drawReport(cv, rep) {
   const text = (t, x, y, col, al) => { c.fillStyle = col; c.textAlign = al || 'left'; c.fillText(t, x, y); };
   const won = ms.filter(m => m.w === 0).length, lost = ms.filter(m => m.w === 1).length, tied = n - won - lost;
 
-  // baris match menempel ke bawah; lebih dari 8 match jadi dua kolom
-  const cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22, bottom = 1720;
-  const rh = Math.min(cols > 1 ? 130 : 215, (1020 - gap * (rows - 1)) / rows), rw = cols > 1 ? 449 : 920;
-  const k = cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, 1.25);
-  const top = bottom - rows * (rh + gap) + gap, free = top - 700, dy = free > 450 ? 0 : Math.min(free * .35, 47);
+  // panel judul tetap (158-670), daftar match mengisi sisanya (700-1720)
+  const top0 = 158, bottom = 1720, cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22;
+  const rh = (1020 - gap * (rows - 1)) / rows, rw = cols > 1 ? 449 : 920;
+  const top = bottom - rows * (rh + gap) + gap, sets = Math.max(...ms.map(m => m.sets.length));
+  const strip = n < 3 ? 84 : 0; // 1-2 match: tulisan Match di atas skor, bukan di samping
+  const k = strip ? Math.min((rh - strip) / 190, [0, 1.7, 1.6, 1.5][sets]) : cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, [0, 1.5, 1.35, 1.15][sets]);
 
   cv.width = W; cv.height = H;
   // Lapangan dari atas, dimiringkan dan sengaja keluar dari tepi gambar.
@@ -85,8 +86,6 @@ function drawReport(cv, rep) {
   };
   small(196, 92, .5); small(178, 1822, 1.2); small(566, 1782, -.4); small(640, 1858, .8); small(934, 1812, 2.2);
   small(872, 74, 2.6); small(790, 124, .1);
-  if (free > 450) { small(222, top - 66, 1.7); small(112, top - 148, .2); }
-  if (free > 200) { small(742, top - 70, 1.7); small(858, top - 128, .2); }
 
   // judul di atas panel gelap agak transparan, garis lapangan terlihat samar di belakangnya
   const d = new Date(+rep.day.slice(0, 4), +rep.day.slice(4, 6) - 1, +rep.day.slice(6)), total = won + '\u2013' + lost;
@@ -94,28 +93,36 @@ function drawReport(cv, rep) {
   const sum = `You won ${won} of ${n} ${n > 1 ? 'matches' : 'match'}` + (tied ? `, ${tied} tied` : '');
   let big = 320; font(big); // skor dua digit dikecilkan supaya muat di panel
   while (c.measureText(total).width > 840) font(big -= 10);
-  c.fillStyle = '#143b6fa6'; c.beginPath(); c.roundRect(80, 158 + dy, 920, 512, 18); c.fill();
+  const base = 416 + c.measureText('0').actualBoundingBoxAscent / 2;
+  c.fillStyle = '#143b6fa6'; c.beginPath(); c.roundRect(80, top0, 920, 512, 18); c.fill();
 
   c.textBaseline = 'alphabetic';
-  font(48, 600); text(date, 116, 240 + dy, '#fff'); text(sum, 116, 625 + dy, '#fff');
-  font(big); text(total, 104, 285 + big * .76 + dy, '#fff');
+  font(48, 600); text(date, 116, 240, '#fff'); text(sum, 116, 625, '#fff');
+  font(big); text(total, 540, base, '#fff', 'center');
 
   c.textBaseline = 'middle';
+  font(42 * k); const room2 = rw - (strip ? 96 : 246) * k - c.measureText('Opponent').width;
+  const sf = Math.min((rh - strip) / 2 * (cols > 1 ? .95 : strip ? .76 : .7), cols > 1 ? 38 : 999, room2 / sets / 1.25), step = Math.min(room2 / sets, sf * 1.9);
   ms.forEach((m, i) => {
-    const x0 = 80 + Math.floor(i / rows) * (rw + 22), y = top + (i % rows) * (rh + gap), h = rh / 2, bw = 150 * k;
-    c.save(); c.beginPath(); c.roundRect(x0, y, rw, rh, 18); c.clip();
-    c.fillStyle = '#fff'; c.fillRect(x0, y, bw, rh);
-    font(27 * k, 600); text(m.w === 2 ? 'Tied' : 'Match', x0 + bw / 2, y + h - 34 * k, INK, 'center');
-    font(64 * k); text(String(i + 1), x0 + bw / 2, y + h + 18 * k, INK, 'center');
+    const x0 = 80 + Math.floor(i / rows) * (rw + 22), y0 = top + (i % rows) * (rh + gap), y = y0 + strip, h = (rh - strip) / 2, bw = strip ? 0 : 150 * k;
+    c.save(); c.beginPath(); c.roundRect(x0, y0, rw, rh, 18); c.clip();
+    c.fillStyle = '#fff'; c.fillRect(x0, y0, strip ? rw : bw, strip || rh);
+    if (strip) {
+      font(48); text('Match ' + (i + 1), x0 + 36, y0 + strip / 2 + 3, INK);
+      if (m.w === 2) text('Tied', x0 + rw - 36, y0 + strip / 2 + 3, INK, 'right');
+    } else {
+      font(27 * k, 600); text(m.w === 2 ? 'Tied' : 'Match', x0 + bw / 2, y + h - 34 * k, INK, 'center');
+      font(64 * k); text(String(i + 1), x0 + bw / 2, y + h + 18 * k, INK, 'center');
+    }
     [0, 1].forEach(p => {
       const win = m.w === p, cy = y + h * p + h / 2 + 2, col = win ? INK : '#fff';
       c.fillStyle = win ? BALL : INK; c.fillRect(x0 + bw, y + h * p, rw - bw, h);
-      font(42 * k, win ? 700 : 500); text(p ? 'Opponent' : 'You', x0 + bw + 36 * k, cy, col);
+      font(42 * k, win ? 700 : 500); text(p ? 'Opponent' : 'You', x0 + (strip ? 36 : bw + 36 * k), cy, col);
       m.sets.forEach((s, j) => {
-        const x = x0 + rw - 60 * k - (m.sets.length - 1 - j) * (cols > 1 ? 88 : 112) * k, best = s.g[p] > s.g[1 - p];
+        const x = x0 + rw - 24 * k - sf * .6 - (m.sets.length - 1 - j) * step, best = s.g[p] > s.g[1 - p];
         c.globalAlpha = best ? 1 : .7;
-        font(58 * k, best ? 700 : 500); text(String(s.g[p]), x, cy, best && !win ? BALL : col, 'center');
-        if (s.tb >= 0 && !best) { font(27 * k, 600); text(String(s.tb), x + 20 * k, cy - 16 * k, col); }
+        font(sf, best ? 700 : 500); text(String(s.g[p]), x, cy, best && !win ? BALL : col, 'center');
+        if (s.tb >= 0 && !best) { font(sf * .45, 600); text(String(s.tb), x + sf * .34, cy - sf * .28, col); }
         c.globalAlpha = 1;
       });
     });
