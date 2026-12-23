@@ -50,7 +50,7 @@ function drawReport(cv, rep) {
   const cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22, bottom = 1720;
   const rh = Math.min(cols > 1 ? 130 : 215, (1020 - gap * (rows - 1)) / rows), rw = cols > 1 ? 449 : 920;
   const k = cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, 1.25);
-  const top = bottom - rows * (rh + gap) + gap, free = top - 700, roomy = free > 450, dy = roomy ? 0 : Math.min(free * .35, 47);
+  const top = bottom - rows * (rh + gap) + gap, free = top - 700, dy = free > 450 ? 0 : Math.min(free * .35, 47);
 
   cv.width = W; cv.height = H;
   // Lapangan dari atas, dimiringkan dan sengaja keluar dari tepi gambar.
@@ -74,23 +74,27 @@ function drawReport(cv, rep) {
   pen('#b7cde9', 10); line(-NX, 0, NX, 0);
   c.restore();
 
+  // bola kecil tergeletak di lapangan, hanya di tempat yang tidak tertutup panel atau daftar match
+  const small = (x, y, turn) => {
+    const s = 17;
+    c.fillStyle = '#0c254980'; c.beginPath(); c.ellipse(x - 8, y + 11, s, s * .9, 0, 0, 7); c.fill();
+    c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, s, 0, 7); c.fillStyle = BALL; c.fill(); c.clip();
+    c.rotate(turn); c.strokeStyle = '#fbfff0'; c.lineWidth = 2.5;
+    for (const o of [-1, 1]) { c.beginPath(); c.arc(o * 21, 0, 14, 0, 7); c.stroke(); }
+    c.restore();
+  };
+  small(196, 92, .5); small(178, 1822, 1.2); small(566, 1782, -.4); small(640, 1858, .8); small(934, 1812, 2.2);
+  small(872, 74, 2.6); small(790, 124, .1);
+  if (free > 450) { small(222, top - 66, 1.7); small(112, top - 148, .2); }
+  if (free > 200) { small(742, top - 70, 1.7); small(858, top - 128, .2); }
+
   // judul di atas panel gelap agak transparan, garis lapangan terlihat samar di belakangnya
   const d = new Date(+rep.day.slice(0, 4), +rep.day.slice(4, 6) - 1, +rep.day.slice(6)), total = won + '\u2013' + lost;
   const date = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const sum = `You won ${won} of ${n} ${n > 1 ? 'matches' : 'match'}` + (tied ? `, ${tied} tied` : '');
-  let big = 320; font(big); // skor dua digit dikecilkan supaya tidak menimpa bola
-  while (c.measureText(total).width > (roomy ? 840 : 465)) font(big -= 10);
+  let big = 320; font(big); // skor dua digit dikecilkan supaya muat di panel
+  while (c.measureText(total).width > 840) font(big -= 10);
   c.fillStyle = '#143b6fa6'; c.beginPath(); c.roundRect(80, 158 + dy, 920, 512, 18); c.fill();
-
-  // bola tennis: di pojok kanan atas, atau di ruang kosong tengah kalau match-nya sedikit
-  const r = roomy ? Math.min(400, free * .46) : 320, bx = roomy ? 800 : 900, by = roomy ? 680 + free / 2 : 240 + dy * .5, q = r / 250;
-  c.fillStyle = '#0f2c5766'; c.beginPath(); c.ellipse(bx - 34 * q, by + 52 * q, r, r * .96, 0, 0, 7); c.fill();
-  const g = c.createRadialGradient(bx - 90 * q, by - 90 * q, 40 * q, bx, by, r);
-  g.addColorStop(0, '#eaff6b'); g.addColorStop(.6, BALL); g.addColorStop(1, '#a9c41c');
-  c.save(); c.beginPath(); c.arc(bx, by, r, 0, 7); c.fillStyle = g; c.fill(); c.clip();
-  c.strokeStyle = '#fbfff0'; c.lineWidth = 17 * q;
-  for (const s of [-1, 1]) { c.beginPath(); c.arc(bx + s * 265 * q, by + s * 165 * q, 225 * q, 0, 7); c.stroke(); }
-  c.restore();
 
   c.textBaseline = 'alphabetic';
   font(48, 600); text(date, 116, 240 + dy, '#fff'); text(sum, 116, 625 + dy, '#fff');
