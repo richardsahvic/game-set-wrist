@@ -14,7 +14,7 @@ body { min-height: 100vh; background: #d8f23a; color: #10203a; font: 500 17px/1.
   padding: calc(20px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
 main { max-width: 440px; margin: 0 auto; display: grid; gap: 16px; }
 h1 { font-size: 24px; line-height: 1.2; }
-img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 10px 28px #10203a40; }
+img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 10px; box-shadow: 0 10px 28px #10203a40; }
 button { font: inherit; font-weight: 700; min-height: 52px; border: 0; border-radius: 26px; background: #10203a; color: #fff; cursor: pointer; }
 button:focus-visible { outline: 3px solid #1f5aa8; outline-offset: 3px; }
 </style>
@@ -38,55 +38,63 @@ function decodeReport(code) {
     }) };
   }) };
 }
-// Gambar report dari { day: '20261223', matches: [...] } ke canvas.
+// Gambar report 9:16 (1080x1920) dari { day: '20261223', matches: [...] } ke canvas.
+// Teks dijauhkan dari tepi atas dan bawah, karena di Story bagian itu tertutup tombol.
 function drawReport(cv, rep) {
-  const ms = rep.matches, n = ms.length, W = 1080, top = 500, gap = 22, rh = n > 4 ? 150 : 176;
-  const H = top + n * (rh + gap) - gap + 80, c = cv.getContext('2d'), INK = '#10203a', BALL = '#d8f23a';
+  const ms = rep.matches, n = ms.length, W = 1080, H = 1920, c = cv.getContext('2d'), INK = '#10203a', BALL = '#d8f23a';
   const font = (px, w) => c.font = `${w || 700} ${px}px system-ui, sans-serif`;
   const text = (t, x, y, col, al) => { c.fillStyle = col; c.textAlign = al || 'left'; c.fillText(t, x, y); };
   const won = ms.filter(m => m.w === 0).length, lost = ms.filter(m => m.w === 1).length, tied = n - won - lost;
+
+  // baris match menempel ke bawah; lebih dari 8 match jadi dua kolom
+  const cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22, bottom = 1720;
+  const rh = Math.min(cols > 1 ? 130 : 215, (1020 - gap * (rows - 1)) / rows), rw = cols > 1 ? 449 : 920;
+  const k = cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, 1.25);
+  const top = bottom - rows * (rh + gap) + gap, free = top - 700, roomy = free > 450, dy = roomy ? 0 : free * .35;
+
   cv.width = W; cv.height = H;
   c.fillStyle = '#1f5aa8'; c.fillRect(0, 0, W, H);
   c.strokeStyle = '#ffffff66'; c.lineWidth = 7; c.strokeRect(38, 38, W - 76, H - 76);
 
-  // bola tennis, terpotong di pojok kanan atas
-  const bx = 900, by = 165, r = 250;
-  c.fillStyle = '#0f2c5766'; c.beginPath(); c.ellipse(bx - 34, by + 52, r, r * .96, 0, 0, 7); c.fill();
-  const g = c.createRadialGradient(bx - 90, by - 90, 40, bx, by, r);
+  // bola tennis: di pojok kanan atas, atau di ruang kosong tengah kalau match-nya sedikit
+  const r = roomy ? Math.min(400, free * .46) : 320, bx = roomy ? 800 : 900, by = roomy ? 680 + free / 2 : 240 + dy * .5, q = r / 250;
+  c.fillStyle = '#0f2c5766'; c.beginPath(); c.ellipse(bx - 34 * q, by + 52 * q, r, r * .96, 0, 0, 7); c.fill();
+  const g = c.createRadialGradient(bx - 90 * q, by - 90 * q, 40 * q, bx, by, r);
   g.addColorStop(0, '#eaff6b'); g.addColorStop(.6, BALL); g.addColorStop(1, '#a9c41c');
   c.save(); c.beginPath(); c.arc(bx, by, r, 0, 7); c.fillStyle = g; c.fill(); c.clip();
-  c.strokeStyle = '#fbfff0'; c.lineWidth = 17;
-  for (const [x, y] of [[bx - 265, by - 165], [bx + 265, by + 165]]) { c.beginPath(); c.arc(x, y, 225, 0, 7); c.stroke(); }
+  c.strokeStyle = '#fbfff0'; c.lineWidth = 17 * q;
+  for (const s of [-1, 1]) { c.beginPath(); c.arc(bx + s * 265 * q, by + s * 165 * q, 225 * q, 0, 7); c.stroke(); }
   c.restore();
 
   c.textBaseline = 'alphabetic';
-  const d = new Date(+rep.day.slice(0, 4), +rep.day.slice(4, 6) - 1, +rep.day.slice(6));
-  font(42, 600); text(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), 80, 128, '#fff');
-  font(250); text(won + '–' + lost, 68, 352, '#fff');
-  font(42, 600);
+  const d = new Date(+rep.day.slice(0, 4), +rep.day.slice(4, 6) - 1, +rep.day.slice(6)), total = won + '–' + lost;
+  font(48, 600); text(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), 80, 240 + dy, '#fff');
+  let big = 320; font(big); // skor dua digit dikecilkan supaya tidak menimpa bola
+  while (c.measureText(total).width > (roomy ? 900 : 500)) font(big -= 10);
+  text(total, 68, 285 + big * .76 + dy, '#fff');
   const sum = `You won ${won} of ${n} ${n > 1 ? 'matches' : 'match'}` + (tied ? `, ${tied} tied` : '');
-  text(sum, 80, 444, '#fff');
+  font(48, 600); text(sum, 80, 625 + dy, '#fff');
 
   c.textBaseline = 'middle';
   ms.forEach((m, i) => {
-    const y = top + i * (rh + gap), h = rh / 2, k = m.sets.length;
-    c.save(); c.beginPath(); c.roundRect(80, y, 920, rh, 18); c.clip();
-    c.fillStyle = '#fff'; c.fillRect(80, y, 150, rh);
-    font(27, 600); text(m.w === 2 ? 'Tied' : 'Match', 155, y + rh / 2 - 34, INK, 'center');
-    font(64); text(String(i + 1), 155, y + rh / 2 + 18, INK, 'center');
+    const x0 = 80 + Math.floor(i / rows) * (rw + 22), y = top + (i % rows) * (rh + gap), h = rh / 2, bw = 150 * k;
+    c.save(); c.beginPath(); c.roundRect(x0, y, rw, rh, 18); c.clip();
+    c.fillStyle = '#fff'; c.fillRect(x0, y, bw, rh);
+    font(27 * k, 600); text(m.w === 2 ? 'Tied' : 'Match', x0 + bw / 2, y + h - 34 * k, INK, 'center');
+    font(64 * k); text(String(i + 1), x0 + bw / 2, y + h + 18 * k, INK, 'center');
     [0, 1].forEach(p => {
       const win = m.w === p, cy = y + h * p + h / 2 + 2, col = win ? INK : '#fff';
-      c.fillStyle = win ? BALL : INK; c.fillRect(230, y + h * p, 770, h);
-      font(42, win ? 700 : 500); text(p ? 'Opponent' : 'You', 266, cy, col);
+      c.fillStyle = win ? BALL : INK; c.fillRect(x0 + bw, y + h * p, rw - bw, h);
+      font(42 * k, win ? 700 : 500); text(p ? 'Opponent' : 'You', x0 + bw + 36 * k, cy, col);
       m.sets.forEach((s, j) => {
-        const x = 940 - (k - 1 - j) * 112, best = s.g[p] > s.g[1 - p];
+        const x = x0 + rw - 60 * k - (m.sets.length - 1 - j) * (cols > 1 ? 88 : 112) * k, best = s.g[p] > s.g[1 - p];
         c.globalAlpha = best ? 1 : .7;
-        font(58, best ? 700 : 500); text(String(s.g[p]), x, cy, best && !win ? BALL : col, 'center');
-        if (s.tb >= 0 && !best) { font(27, 600); text(String(s.tb), x + 20, cy - 16, col); }
+        font(58 * k, best ? 700 : 500); text(String(s.g[p]), x, cy, best && !win ? BALL : col, 'center');
+        if (s.tb >= 0 && !best) { font(27 * k, 600); text(String(s.tb), x + 20 * k, cy - 16 * k, col); }
         c.globalAlpha = 1;
       });
     });
-    if (m.w === 2) { c.fillStyle = '#ffffff40'; c.fillRect(230, y + h - 1, 770, 2); }
+    if (m.w === 2) { c.fillStyle = '#ffffff40'; c.fillRect(x0 + bw, y + h - 1, rw - bw, 2); }
     c.restore();
   });
   return `Tennis report. ${sum}. ` + ms.map((m, i) => `Match ${i + 1}: ${m.sets.map(s => s.g.join('-')).join(', ')}${m.w === 2 ? ' tied' : ''}`).join('. ') + '.';
