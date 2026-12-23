@@ -46,10 +46,10 @@ function drawReport(cv, rep) {
   const text = (t, x, y, col, al) => { c.fillStyle = col; c.textAlign = al || 'left'; c.fillText(t, x, y); };
   const won = ms.filter(m => m.w === 0).length, lost = ms.filter(m => m.w === 1).length, tied = n - won - lost;
 
-  // panel judul tetap (158-670), daftar match mengisi sisanya (700-1720)
+  // panel judul tetap (158-670), daftar match mengisi sisanya (700-1720); 1 match: di tengah antara panel dan tepi bawah
   const top0 = 158, bottom = 1720, cols = n > 8 ? 2 : 1, rows = Math.ceil(n / cols), gap = rows > 6 ? 14 : 22;
-  const rh = (1020 - gap * (rows - 1)) / rows, rw = cols > 1 ? 449 : 920;
-  const top = bottom - rows * (rh + gap) + gap, sets = Math.max(...ms.map(m => m.sets.length));
+  const rh = n === 1 ? 560 : (1020 - gap * (rows - 1)) / rows, rw = cols > 1 ? 449 : 920;
+  const top = n === 1 ? 1295 - rh / 2 : bottom - rows * (rh + gap) + gap, sets = Math.max(...ms.map(m => m.sets.length));
   const strip = n < 3 ? 84 : 0; // 1-2 match: tulisan Match di atas skor, bukan di samping
   const k = strip ? Math.min((rh - strip) / 190, [0, 1.7, 1.6, 1.5][sets]) : cols > 1 ? Math.min(rh / 120, .62) : Math.min(rh / 165, [0, 1.5, 1.35, 1.15][sets]);
 
